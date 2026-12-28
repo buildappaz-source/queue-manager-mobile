@@ -60,7 +60,7 @@ jobs:
         shell: bash
         run: |
           if [ ! -d "ios" ]; then
-            flutter create --platforms=ios --org az.queuemanager .
+            flutter create --platforms=ios --org az.queuemanager --project-name queue_manager_mobile .
           fi
 
       - name: Optional Firebase GoogleService-Info.plist from Secret
@@ -76,9 +76,19 @@ jobs:
             echo "No GOOGLE_SERVICE_INFO_PLIST_BASE64 secret set; building without bundled FCM config."
           fi
 
+      - name: Configure iOS Podfile & Info.plist
+        working-directory: ${{ steps.proj.outputs.dir }}
+        shell: bash
+        run: |
+          python3 tool/configure_ios.py
+
       - name: Install dependencies
         working-directory: ${{ steps.proj.outputs.dir }}
         run: flutter pub get
+
+      - name: Analyze Dart code
+        working-directory: ${{ steps.proj.outputs.dir }}
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Build unsigned IPA (no Apple Developer certificate required)
         if: inputs.build_type == 'unsigned-ipa'

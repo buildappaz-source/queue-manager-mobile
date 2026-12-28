@@ -66,7 +66,7 @@ jobs:
         shell: bash
         run: |
           if [ ! -d "android" ]; then
-            flutter create --platforms=android --org az.queuemanager .
+            flutter create --platforms=android --org az.queuemanager --project-name queue_manager_mobile .
           fi
 
       - name: Optional Firebase google-services.json from Secret
@@ -83,9 +83,19 @@ jobs:
             echo "No GOOGLE_SERVICES_JSON_BASE64 secret set; building without bundled FCM config."
           fi
 
+      - name: Configure Android Gradle (desugaring, minSdk 23, compileSdk 35)
+        working-directory: ${{ steps.proj.outputs.dir }}
+        shell: bash
+        run: |
+          python3 tool/configure_android.py
+
       - name: Install dependencies
         working-directory: ${{ steps.proj.outputs.dir }}
         run: flutter pub get
+
+      - name: Analyze Dart code
+        working-directory: ${{ steps.proj.outputs.dir }}
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Build Android artifact
         working-directory: ${{ steps.proj.outputs.dir }}
