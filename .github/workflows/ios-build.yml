@@ -1,0 +1,164 @@
+name: iOS Build (Queue Manager)
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'iOS artifact type'
+        required: true
+        type: choice
+        default: unsigned-ipa
+        options:
+          - unsigned-ipa
+          - simulator-zip
+          - signed-ipa
+      api_base_url:
+        description: 'Backend API base URL (e.g. https://vahidbilet.babin.az)'
+        required: false
+        default: 'https://vahidbilet.babin.az'
+      version_name:
+        description: 'Version name (e.g. 1.0.0)'
+        required: false
+        default: '1.0.0'
+      build_number:
+        description: 'Build number (e.g. 1)'
+        required: false
+        default: '1'
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Detect Flutter project directory
+        id: proj
+        shell: bash
+        run: |
+          if [ -f "pubspec.yaml" ]; then
+            echo "dir=." >> "$GITHUB_OUTPUT"
+          elif [ -f "mobile_flutter/pubspec.yaml" ]; then
+            echo "dir=mobile_flutter" >> "$GITHUB_OUTPUT"
+          else
+            echo "Error: pubspec.yaml not found at repo root or mobile_flutter/."
+            exit 1
+          fi
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Ensure iOS platform folder exists
+        working-directory: ${{ steps.proj.outputs.dir }}
+        shell: bash
+        run: |
+          if [ ! -d "ios" ]; then
+            flutter create --platforms=ios --org az.queuemanager .
+          fi
+
+      - name: Optional Firebase GoogleService-Info.plist from Secret
+        working-directory: ${{ steps.proj.outputs.dir }}
+        env:
+          GOOGLE_SERVICE_INFO_PLIST_BASE64: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
+        shell: bash
+        run: |
+          if [ -n "$GOOGLE_SERVICE_INFO_PLIST_BASE64" ]; then
+            echo "$GOOGLE_SERVICE_INFO_PLIST_BASE64" | base64 --decode > ios/Runner/GoogleService-Info.plist
+            echo "Restored ios/Runner/GoogleService-Info.plist from GitHub Secret."
+          else
+            echo "No GOOGLE_SERVICE_INFO_PLIST_BASE64 secret set; building without bundled FCM config."
+          fi
+
+      - name: Install dependencies
+        working-directory: ${{ steps.proj.outputs.dir }}
+        run: flutter pub get
+
+      - name: Build unsigned IPA (no Apple Developer certificate required)
+        if: inputs.build_type == 'unsigned-ipa'
+        working-directory: ${{ steps.proj.outputs.dir }}
+        env:
+          API_BASE_URL: ${{ inputs.api_base_url }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        shell: bash
+        run: |
+          flutter build ios --release --no-codesign \
+            --dart-define=API_BASE_URL="${API_BASE_URL:-https://vahidbilet.babin.az}" \
+            --build-name="${VERSION_NAME:-1.0.0}" \
+            --build-number="${BUILD_NUMBER:-1}"
+          mkdir -p Payload artifacts_out
+          cp -r build/ios/iphoneos/Runner.app Payload/Runner.app
+          zip -qry artifacts_out/QueueManager-unsigned.ipa Payload
+          rm -rf Payload
+          ls -lh artifacts_out/
+
+      - name: Build iOS Simulator app zip
+        if: inputs.build_type == 'simulator-zip'
+        working-directory: ${{ steps.proj.outputs.dir }}
+        env:
+          API_BASE_URL: ${{ inputs.api_base_url }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        shell: bash
+        run: |
+          flutter build ios --simulator \
+            --dart-define=API_BASE_URL="${API_BASE_URL:-https://vahidbilet.babin.az}" \
+            --build-name="${VERSION_NAME:-1.0.0}" \
+            --build-number="${BUILD_NUMBER:-1}"
+          mkdir -p artifacts_out
+          cd build/ios/iphonesimulator && zip -qry ../../../artifacts_out/QueueManager-simulator.app.zip Runner.app
+          ls -lh ../../../artifacts_out/
+
+      - name: Build signed IPA (requires Apple signing secrets)
+        if: inputs.build_type == 'signed-ipa'
+        working-directory: ${{ steps.proj.outputs.dir }}
+        env:
+          API_BASE_URL: ${{ inputs.api_base_url }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          IOS_P12_BASE64: ${{ secrets.IOS_P12_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          IOS_EXPORT_OPTIONS_BASE64: ${{ secrets.IOS_EXPORT_OPTIONS_BASE64 }}
+        shell: bash
+        run: |
+          if [ -z "$IOS_P12_BASE64" ] || [ -z "$IOS_PROVISIONING_PROFILE_BASE64" ] || [ -z "$IOS_EXPORT_OPTIONS_BASE64" ]; then
+            echo "Missing required secrets: IOS_P12_BASE64, IOS_PROVISIONING_PROFILE_BASE64, IOS_EXPORT_OPTIONS_BASE64 (and IOS_CERTIFICATE_PASSWORD)."
+            exit 1
+          fi
+          KEYCHAIN_PATH=$RUNNER_TEMP/build.keychain-db
+          CERT_PATH=$RUNNER_TEMP/cert.p12
+          PP_PATH=$RUNNER_TEMP/profile.mobileprovision
+          EXPORT_PATH=$RUNNER_TEMP/ExportOptions.plist
+          echo "$IOS_P12_BASE64" | base64 --decode > "$CERT_PATH"
+          echo "$IOS_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$PP_PATH"
+          echo "$IOS_EXPORT_OPTIONS_BASE64" | base64 --decode > "$EXPORT_PATH"
+          security create-keychain -p "$IOS_CERTIFICATE_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$IOS_CERTIFICATE_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -P "$IOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH"
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          cp "$PP_PATH" ~/Library/MobileDevice/Provisioning\ Profiles/
+          flutter build ipa --release \
+            --export-options-plist="$EXPORT_PATH" \
+            --dart-define=API_BASE_URL="${API_BASE_URL:-https://vahidbilet.babin.az}" \
+            --build-name="${VERSION_NAME:-1.0.0}" \
+            --build-number="${BUILD_NUMBER:-1}"
+          mkdir -p artifacts_out
+          cp build/ios/ipa/*.ipa artifacts_out/
+          ls -lh artifacts_out/
+
+      - name: Upload iOS build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-${{ inputs.build_type }}-${{ inputs.version_name || '1.0.0' }}+${{ inputs.build_number || '1' }}
+          path: ${{ steps.proj.outputs.dir }}/artifacts_out/*
+          retention-days: 14
