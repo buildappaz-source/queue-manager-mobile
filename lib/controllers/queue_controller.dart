@@ -126,7 +126,7 @@ class QueueGetXController extends GetxController {
   Future<void> updateLang(String nextLang) async {
     lang.value = nextLang;
     try {
-      await api.updateProfile(preferredLang: nextLang);
+      await api.updateProfile({'preferredLang': nextLang});
     } catch (_) {}
   }
 }

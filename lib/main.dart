@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'config/app_config.dart';
 import 'controllers/queue_controller.dart';
 import 'models/models.dart';
 import 'screens/auth_screen.dart';
@@ -105,7 +106,6 @@ class _QueueManagerAppState extends State<QueueManagerApp> {
     await _refreshData();
     await _push.syncTokenWithBackend(_api);
 
-    // Register or update GetX controller
     if (Get.isRegistered<QueueGetXController>()) {
       Get.delete<QueueGetXController>();
     }
