@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../l18n/app_i18n.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
+import '../theme/app_colors.dart';
+import '../widgets/studio_blocks.dart';
 
 class AuthScreen extends StatefulWidget {
   final ApiService api;
@@ -97,13 +99,195 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  Widget _buildAuthHeader() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.confirmation_number_outlined, color: Colors.white),
+              ),
+              const SizedBox(width: 10),
+              const Text(
+                'Queue Manager',
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+              ),
+            ],
+          ),
+          PopupMenuButton<String>(
+            onSelected: widget.onChangeLang,
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'az', child: Text('AZ')),
+              PopupMenuItem(value: 'en', child: Text('EN')),
+              PopupMenuItem(value: 'ru', child: Text('RU')),
+            ],
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                border: Border.all(color: AppColors.border),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                widget.lang.toUpperCase(),
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: AppColors.textPrimary),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAuthCard(AppI18n t) {
+    return Card(
+      elevation: 0,
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(StudioLayoutConfig.cardRadius),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SegmentedButton<bool>(
+              segments: [
+                ButtonSegment(value: false, label: Text(t.login)),
+                ButtonSegment(value: true, label: Text(t.register)),
+              ],
+              selected: {_isRegister},
+              onSelectionChanged: (sel) {
+                setState(() {
+                  _isRegister = sel.first;
+                  _error = null;
+                });
+              },
+            ),
+            const SizedBox(height: 18),
+            if (_isRegister) ...[
+              TextField(
+                controller: _nameCtrl,
+                decoration: InputDecoration(
+                  labelText: t.fullName,
+                  prefixIcon: const Icon(Icons.person_outline),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _phoneCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(
+                  labelText: t.phone,
+                  prefixIcon: const Icon(Icons.phone_outlined),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            TextField(
+              controller: _emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(
+                labelText: t.email,
+                prefixIcon: const Icon(Icons.email_outlined),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _passwordCtrl,
+              obscureText: true,
+              onSubmitted: (_) => _submit(),
+              decoration: InputDecoration(
+                labelText: t.password,
+                prefixIcon: const Icon(Icons.lock_outline),
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.danger.withAlpha(20),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.danger.withAlpha(80)),
+                ),
+                child: Text(
+                  _error!,
+                  style: const TextStyle(color: AppColors.danger, fontSize: 12),
+                ),
+              ),
+            ],
+            const SizedBox(height: 18),
+            SizedBox(
+              height: 48,
+              child: ElevatedButton(
+                onPressed: _busy ? null : _submit,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                child: _busy
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : Text(_isRegister ? t.register : t.login,
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAuthFooter(AppI18n t) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: TextButton.icon(
+        onPressed: () => _editServerUrl(t),
+        icon: const Icon(Icons.dns_outlined, size: 16),
+        label: Text(widget.api.baseUrl, style: const TextStyle(fontSize: 12)),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppI18n(widget.lang);
-    const brand = Color(0xFF0F4C81);
+    final order = StudioLayoutConfig.orderFor(
+      'auth',
+      const ['core:auth_header', 'core:auth_card', 'core:auth_footer'],
+    );
+    final List<Widget> children = [];
+    for (final id in order) {
+      if (!StudioLayoutConfig.isVisible(id)) continue;
+      if (id == 'core:auth_header') {
+        children.add(_buildAuthHeader());
+      } else if (id == 'core:auth_card') {
+        children.add(_buildAuthCard(t));
+      } else if (id == 'core:auth_footer') {
+        children.add(_buildAuthFooter(t));
+      } else {
+        final custom = StudioBlocksRenderer.buildById(context, 'auth', id);
+        if (custom != null) children.add(custom);
+      }
+    }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F9),
+      backgroundColor: AppColors.scaffoldBg,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -112,160 +296,7 @@ class _AuthScreenState extends State<AuthScreen> {
               constraints: const BoxConstraints(maxWidth: 420),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: brand,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Icon(Icons.confirmation_number_outlined, color: Colors.white),
-                          ),
-                          const SizedBox(width: 10),
-                          const Text(
-                            'Queue Manager',
-                            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
-                          ),
-                        ],
-                      ),
-                      PopupMenuButton<String>(
-                        onSelected: widget.onChangeLang,
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(value: 'az', child: Text('AZ')),
-                          PopupMenuItem(value: 'en', child: Text('EN')),
-                          PopupMenuItem(value: 'ru', child: Text('RU')),
-                        ],
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            border: Border.all(color: Colors.grey.shade300),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            widget.lang.toUpperCase(),
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  Card(
-                    elevation: 0,
-                    color: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                      side: BorderSide(color: Colors.grey.shade200),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          SegmentedButton<bool>(
-                            segments: [
-                              ButtonSegment(value: false, label: Text(t.login)),
-                              ButtonSegment(value: true, label: Text(t.register)),
-                            ],
-                            selected: {_isRegister},
-                            onSelectionChanged: (sel) {
-                              setState(() {
-                                _isRegister = sel.first;
-                                _error = null;
-                              });
-                            },
-                          ),
-                          const SizedBox(height: 18),
-                          if (_isRegister) ...[
-                            TextField(
-                              controller: _nameCtrl,
-                              decoration: InputDecoration(
-                                labelText: t.fullName,
-                                prefixIcon: const Icon(Icons.person_outline),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            TextField(
-                              controller: _phoneCtrl,
-                              keyboardType: TextInputType.phone,
-                              decoration: InputDecoration(
-                                labelText: t.phone,
-                                prefixIcon: const Icon(Icons.phone_outlined),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                          ],
-                          TextField(
-                            controller: _emailCtrl,
-                            keyboardType: TextInputType.emailAddress,
-                            decoration: InputDecoration(
-                              labelText: t.email,
-                              prefixIcon: const Icon(Icons.email_outlined),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          TextField(
-                            controller: _passwordCtrl,
-                            obscureText: true,
-                            onSubmitted: (_) => _submit(),
-                            decoration: InputDecoration(
-                              labelText: t.password,
-                              prefixIcon: const Icon(Icons.lock_outline),
-                            ),
-                          ),
-                          if (_error != null) ...[
-                            const SizedBox(height: 12),
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: Colors.red.shade50,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: Colors.red.shade200),
-                              ),
-                              child: Text(
-                                _error!,
-                                style: TextStyle(color: Colors.red.shade800, fontSize: 12),
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 18),
-                          SizedBox(
-                            height: 48,
-                            child: ElevatedButton(
-                              onPressed: _busy ? null : _submit,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: brand,
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                              ),
-                              child: _busy
-                                  ? const SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                                    )
-                                  : Text(_isRegister ? t.register : t.login,
-                                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextButton.icon(
-                    onPressed: () => _editServerUrl(t),
-                    icon: const Icon(Icons.dns_outlined, size: 16),
-                    label: Text(widget.api.baseUrl, style: const TextStyle(fontSize: 12)),
-                  ),
-                ],
+                children: children,
               ),
             ),
           ),

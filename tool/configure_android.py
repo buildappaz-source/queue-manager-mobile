@@ -190,6 +190,49 @@ def patch_manifest(path: Path) -> None:
         print(f"Patched AndroidManifest permissions: {path}")
 
 
+TARGET_GRADLE_VERSION = ""
+TARGET_AGP_VERSION = ""
+TARGET_KOTLIN_VERSION = ""
+
+
+def patch_wrapper_and_settings() -> None:
+    if TARGET_GRADLE_VERSION:
+        wp = root / "android" / "gradle" / "wrapper" / "gradle-wrapper.properties"
+        if wp.exists():
+            wt = wp.read_text(encoding="utf-8")
+            wt_new = re.sub(
+                r"gradle-[0-9.]+-(all|bin)\.zip",
+                rf"gradle-{TARGET_GRADLE_VERSION}-\1.zip",
+                wt,
+            )
+            if wt_new != wt:
+                wp.write_text(wt_new, encoding="utf-8")
+                print(f"Updated Gradle wrapper version to {TARGET_GRADLE_VERSION}")
+
+    if TARGET_AGP_VERSION or TARGET_KOTLIN_VERSION:
+        for fname in ("settings.gradle.kts", "settings.gradle"):
+            sp = root / "android" / fname
+            if not sp.exists():
+                continue
+            st = sp.read_text(encoding="utf-8")
+            st_new = st
+            if TARGET_AGP_VERSION:
+                st_new = re.sub(
+                    r'(id\(["\']com\.android\.application["\']\)\s+version\s+["\'])[^"\']+(["\'])',
+                    rf"\g<1>{TARGET_AGP_VERSION}\2",
+                    st_new,
+                )
+            if TARGET_KOTLIN_VERSION:
+                st_new = re.sub(
+                    r'(id\(["\']org\.jetbrains\.kotlin\.android["\']\)\s+version\s+["\'])[^"\']+(["\'])',
+                    rf"\g<1>{TARGET_KOTLIN_VERSION}\2",
+                    st_new,
+                )
+            if st_new != st:
+                sp.write_text(st_new, encoding="utf-8")
+                print(f"Updated AGP/Kotlin versions in {sp}")
+
+
 if kts_file.exists():
     patch_kts(kts_file)
 elif groovy_file.exists():
@@ -198,6 +241,7 @@ else:
     raise SystemExit("Neither android/app/build.gradle.kts nor android/app/build.gradle was found!")
 
 patch_manifest(manifest_file)
+patch_wrapper_and_settings()
 
 # Clean default flutter_create widget_test.dart if it references MyApp
 widget_test = root / "test" / "widget_test.dart"

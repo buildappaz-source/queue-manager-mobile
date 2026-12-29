@@ -94,15 +94,21 @@ jobs:
             echo "No GOOGLE_SERVICE_INFO_PLIST_BASE64 secret set; building without bundled FCM config."
           fi
 
-      - name: Configure iOS Podfile & Info.plist
+      - name: Install dependencies
+        working-directory: ${{ steps.proj.outputs.dir }}
+        run: flutter pub get
+
+      - name: Configure iOS Podfile, Xcode Target & Info.plist
         working-directory: ${{ steps.proj.outputs.dir }}
         shell: bash
         run: |
           python3 tool/configure_ios.py
 
-      - name: Install dependencies
-        working-directory: ${{ steps.proj.outputs.dir }}
-        run: flutter pub get
+      - name: Install CocoaPods dependencies
+        working-directory: ${{ steps.proj.outputs.dir }}/ios
+        shell: bash
+        run: |
+          pod install --repo-update
 
       - name: Analyze Dart code (informational)
         working-directory: ${{ steps.proj.outputs.dir }}
@@ -122,7 +128,7 @@ jobs:
             --build-name="${VERSION_NAME:-1.0.0}" \
             --build-number="${BUILD_NUMBER:-1}"
           mkdir -p Payload artifacts_out
-          cp -r build/ios/iphoneos/Runner.app Payload/Runner.app
+          ditto build/ios/iphoneos/Runner.app Payload/Runner.app
           zip -qry artifacts_out/QueueManager-unsigned.ipa Payload
           rm -rf Payload
           ls -lh artifacts_out/

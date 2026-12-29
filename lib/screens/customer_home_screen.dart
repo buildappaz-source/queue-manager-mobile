@@ -4,6 +4,8 @@ import '../l18n/app_i18n.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../services/push_service.dart';
+import '../theme/app_colors.dart';
+import '../widgets/studio_blocks.dart';
 
 extension _IterableFirstOrNull<T> on Iterable<T> {
   T? get firstOrNull {
@@ -45,7 +47,39 @@ class CustomerHomeScreen extends StatefulWidget {
 }
 
 class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
-  static const _brand = Color(0xFF0F4C81);
+  static const _brand = AppColors.primary;
+
+  void _handleStudioNavigate(String target) {
+    switch (target) {
+      case 'company':
+        setState(() {
+          _tabIndex = 0;
+          _step = 1;
+        });
+        break;
+      case 'branch':
+        setState(() {
+          _tabIndex = 0;
+          _step = 2;
+        });
+        break;
+      case 'queue':
+        setState(() {
+          _tabIndex = 0;
+          _step = 3;
+        });
+        break;
+      case 'reserve':
+        setState(() => _tabIndex = 1);
+        break;
+      case 'notifications':
+        setState(() => _tabIndex = 2);
+        break;
+      case 'profile':
+        setState(() => _tabIndex = 3);
+        break;
+    }
+  }
 
   int _tabIndex = 0; // 0: queue, 1: reserve, 2: notifications, 3: profile
   int _step = 1; // 1: company, 2: branch, 3: service
@@ -239,21 +273,21 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     final unreadCount = myNotifications.where((n) => !n.read).length;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F9),
+      backgroundColor: AppColors.scaffoldBg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: AppColors.surface,
         elevation: 0,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               '${t.welcomeBack}, ${widget.user.fullName}',
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+              style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
             ),
             const Text(
               'Queue Manager',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
             ),
           ],
         ),
@@ -265,7 +299,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               child: Icon(
                 Icons.circle,
                 size: 10,
-                color: widget.wsConnected ? Colors.green.shade600 : Colors.amber.shade700,
+                color: widget.wsConnected ? AppColors.success : AppColors.warning,
               ),
             ),
           ),
@@ -286,8 +320,8 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tabIndex,
         onDestinationSelected: (i) => setState(() => _tabIndex = i),
-        backgroundColor: Colors.white,
-        indicatorColor: const Color(0xFFE8F0F8),
+        backgroundColor: AppColors.surface,
+        indicatorColor: AppColors.primarySoft,
         destinations: [
           NavigationDestination(
             icon: const Icon(Icons.confirmation_number_outlined),
@@ -354,33 +388,10 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
 
     final hasActive = myTickets.isNotEmpty && !_receptionistMode;
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        if (_errorMsg != null) ...[
-          Container(
-            padding: const EdgeInsets.all(12),
-            margin: const EdgeInsets.only(bottom: 12),
-            decoration: BoxDecoration(
-              color: Colors.red.shade50,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.red.shade200),
-            ),
-            child: Text(_errorMsg!, style: TextStyle(color: Colors.red.shade800, fontSize: 12)),
-          ),
-        ],
-        if (_step > 1)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () => setState(() => _step = _step == 3 ? 2 : 1),
-              icon: const Icon(Icons.chevron_left),
-              label: Text(_step == 3 ? t.selectBranch : t.selectCompany),
-            ),
-          ),
-
-        // Active Ticket Cards
-        ...myTickets.map((tk) {
+    Widget buildActiveTicketsSection() {
+      if (myTickets.isEmpty) return const SizedBox.shrink();
+      return Column(
+        children: myTickets.map((tk) {
           final isCalled = tk.status == 'called' || tk.status == 'serving';
           final ahead = _aheadCount(tk);
           final srv = widget.data.services.where((s) => s.id == tk.serviceId).firstOrNull;
@@ -392,9 +403,9 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
             margin: const EdgeInsets.only(bottom: 14),
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: isCalled ? _brand : Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: isCalled ? _brand : Colors.grey.shade200),
+              color: isCalled ? AppColors.primary : AppColors.surface,
+              borderRadius: BorderRadius.circular(StudioLayoutConfig.cardRadius),
+              border: Border.all(color: isCalled ? AppColors.primary : AppColors.border),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -410,17 +421,17 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                             '${t.yourTicket} · ${t.ticketStatusLabel(tk.status)}',
                             style: TextStyle(
                               fontSize: 12,
-                              color: isCalled ? Colors.lightBlue.shade100 : Colors.grey.shade600,
+                              color: isCalled ? AppColors.primarySoft : AppColors.textSecondary,
                             ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             tk.ticketNumber,
                             style: TextStyle(
-                              fontSize: 36,
+                              fontSize: StudioLayoutConfig.ticketFontSize,
                               fontWeight: FontWeight.w800,
                               fontFamily: 'monospace',
-                              color: isCalled ? Colors.white : const Color(0xFF0F172A),
+                              color: isCalled ? Colors.white : AppColors.textPrimary,
                             ),
                           ),
                           Text(
@@ -428,7 +439,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
-                              color: isCalled ? Colors.white : const Color(0xFF1E293B),
+                              color: isCalled ? Colors.white : AppColors.textPrimary,
                             ),
                           ),
                           if (cmp != null || br != null)
@@ -436,7 +447,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                               '${cmp?.name ?? ''}${br != null ? ' · ${br.name}' : ''}',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: isCalled ? Colors.lightBlue.shade100 : Colors.grey.shade500,
+                                color: isCalled ? AppColors.primarySoft : AppColors.textSecondary,
                               ),
                             ),
                         ],
@@ -446,8 +457,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text(t.assignedDesk,
-                              style: TextStyle(fontSize: 11, color: Colors.lightBlue.shade100)),
+                          Text(t.assignedDesk, style: const TextStyle(fontSize: 11, color: AppColors.primarySoft)),
                           Text(
                             tk.deskName.isNotEmpty ? tk.deskName : 'Masa 01',
                             style: const TextStyle(
@@ -464,10 +474,10 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                   const Divider(height: 24),
                   Row(
                     children: [
-                      Text('${t.waitingAhead}: ', style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+                      Text('${t.waitingAhead}: ', style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
                       Text('$ahead', style: const TextStyle(fontWeight: FontWeight.w800, fontFamily: 'monospace')),
                       const SizedBox(width: 20),
-                      Icon(Icons.schedule, size: 15, color: Colors.grey.shade500),
+                      const Icon(Icons.schedule, size: 15, color: AppColors.textSecondary),
                       const SizedBox(width: 4),
                       Text('~$estWait ${t.min}', style: const TextStyle(fontSize: 12)),
                     ],
@@ -482,8 +492,8 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                         icon: const Icon(Icons.swap_horiz, size: 16),
                         label: Text(t.switchService, style: const TextStyle(fontSize: 12)),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: isCalled ? Colors.white : const Color(0xFF0F172A),
-                          side: BorderSide(color: isCalled ? Colors.white38 : Colors.grey.shade300),
+                          foregroundColor: isCalled ? Colors.white : AppColors.textPrimary,
+                          side: BorderSide(color: isCalled ? Colors.white38 : AppColors.border),
                         ),
                       ),
                     ),
@@ -497,8 +507,8 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                         icon: const Icon(Icons.cancel_outlined, size: 16),
                         label: Text(t.cancelTicket, style: const TextStyle(fontSize: 12)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: isCalled ? Colors.red.shade600 : Colors.red.shade50,
-                          foregroundColor: isCalled ? Colors.white : Colors.red.shade700,
+                          backgroundColor: isCalled ? AppColors.danger : AppColors.danger.withAlpha(24),
+                          foregroundColor: isCalled ? Colors.white : AppColors.danger,
                           elevation: 0,
                         ),
                       ),
@@ -508,16 +518,23 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               ],
             ),
           );
-        }),
+        }).toList(),
+      );
+    }
 
-        // Step 1: Select Company
-        if (_step == 1) ...[
-          Card(
+    final List<Widget> stepWidgets = [];
+    if (_step == 1) {
+      final order = StudioLayoutConfig.orderFor('company', const ['core:company_code', 'core:company_list']);
+      for (final id in order) {
+        if (!StudioLayoutConfig.isVisible(id)) continue;
+        if (id == 'core:company_code') {
+          stepWidgets.add(Card(
             elevation: 0,
-            color: Colors.white,
+            color: AppColors.surface,
+            margin: const EdgeInsets.only(bottom: 14),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: Colors.grey.shade200),
+              borderRadius: BorderRadius.circular(StudioLayoutConfig.cardRadius),
+              side: const BorderSide(color: AppColors.border),
             ),
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -544,7 +561,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                         height: 46,
                         child: ElevatedButton(
                           onPressed: () => _findByCode(t),
-                          style: ElevatedButton.styleFrom(backgroundColor: _brand, foregroundColor: Colors.white),
+                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
                           child: Text(t.next),
                         ),
                       ),
@@ -553,166 +570,239 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-          Text(t.selectFromList, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _searchCtrl,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              prefixIcon: const Icon(Icons.search),
-              hintText: t.search,
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          ));
+        } else if (id == 'core:company_list') {
+          stepWidgets.add(Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(t.selectFromList, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _searchCtrl,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: t.search,
+                  filled: true,
+                  fillColor: AppColors.surface,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              const SizedBox(height: 12),
+              ...filteredCompanies.map((cmp) => Card(
+                    elevation: 0,
+                    color: AppColors.surface,
+                    margin: const EdgeInsets.only(bottom: 10),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(StudioLayoutConfig.cardRadius),
+                      side: const BorderSide(color: AppColors.border),
+                    ),
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      leading: CircleAvatar(
+                        backgroundColor: AppColors.primarySoft,
+                        child: Icon(
+                          cmp.sector == 'hospital'
+                              ? Icons.local_hospital_outlined
+                              : cmp.sector == 'post'
+                                  ? Icons.local_post_office_outlined
+                                  : Icons.account_balance_outlined,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      title: Text(cmp.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text('${cmp.code} · ${t.sectorLabel(cmp.sector)} · ${cmp.city}'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => setState(() {
+                        _selectedCompanyId = cmp.id;
+                        _selectedBranchId = '';
+                        _step = 2;
+                      }),
+                    ),
+                  )),
+            ],
+          ));
+        } else {
+          final custom = StudioBlocksRenderer.buildById(context, 'company', id, onNavigate: _handleStudioNavigate);
+          if (custom != null) stepWidgets.add(custom);
+        }
+      }
+    } else if (_step == 2 && selectedCompany != null) {
+      final order = StudioLayoutConfig.orderFor(
+        'branch',
+        const ['core:branch_header', 'core:branch_list', 'core:branch_next'],
+      );
+      for (final id in order) {
+        if (!StudioLayoutConfig.isVisible(id)) continue;
+        if (id == 'core:branch_header') {
+          stepWidgets.add(Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(selectedCompany.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Text(t.selectBranch, style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+              ],
             ),
-          ),
-          const SizedBox(height: 12),
-          ...filteredCompanies.map((cmp) => Card(
+          ));
+        } else if (id == 'core:branch_list') {
+          stepWidgets.add(Column(
+            children: companyBranches.map((br) {
+              final selected = _selectedBranchId == br.id;
+              return Card(
                 elevation: 0,
-                color: Colors.white,
-                margin: const EdgeInsets.only(bottom: 10),
+                color: selected ? AppColors.primarySoft : AppColors.surface,
+                margin: const EdgeInsets.only(bottom: 8),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: Colors.grey.shade200),
+                  borderRadius: BorderRadius.circular(StudioLayoutConfig.cardRadius),
+                  side: BorderSide(color: selected ? AppColors.primary : AppColors.border),
                 ),
                 child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  leading: CircleAvatar(
-                    backgroundColor: const Color(0xFFE8F0F8),
-                    child: Icon(
-                      cmp.sector == 'hospital'
-                          ? Icons.local_hospital_outlined
-                          : cmp.sector == 'post'
-                              ? Icons.local_post_office_outlined
-                              : Icons.account_balance_outlined,
-                      color: _brand,
+                  title: Text(br.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text('${br.address} · ${br.workingHours}'),
+                  trailing: selected ? const Icon(Icons.check_circle, color: AppColors.primary) : null,
+                  onTap: () => setState(() => _selectedBranchId = br.id),
+                ),
+              );
+            }).toList(),
+          ));
+        } else if (id == 'core:branch_next') {
+          stepWidgets.add(Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 10),
+            child: SizedBox(
+              height: 48,
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: _selectedBranchId.isEmpty || _busy ? null : _confirmBranch,
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+                icon: const Icon(Icons.arrow_forward),
+                label: Text(t.next),
+              ),
+            ),
+          ));
+        } else {
+          final custom = StudioBlocksRenderer.buildById(context, 'branch', id, onNavigate: _handleStudioNavigate);
+          if (custom != null) stepWidgets.add(custom);
+        }
+      }
+    } else if (_step == 3 && selectedBranch != null) {
+      final order = StudioLayoutConfig.orderFor('queue', const ['core:ticket_card', 'core:services_list']);
+      for (final id in order) {
+        if (!StudioLayoutConfig.isVisible(id)) continue;
+        if (id == 'core:ticket_card') {
+          stepWidgets.add(buildActiveTicketsSection());
+        } else if (id == 'core:services_list') {
+          stepWidgets.add(Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('${selectedCompany?.name ?? ''} · ${selectedBranch.name}',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              Text(selectedBranch.address, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+              const SizedBox(height: 10),
+              if (widget.user.role != 'customer') ...[
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(t.receptionistMode, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  value: _receptionistMode,
+                  onChanged: (v) => setState(() => _receptionistMode = v),
+                ),
+                if (_receptionistMode)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: TextField(
+                      controller: _guestCtrl,
+                      decoration: InputDecoration(
+                        labelText: t.guestName,
+                        filled: true,
+                        fillColor: AppColors.surface,
+                        border: const OutlineInputBorder(),
+                      ),
                     ),
                   ),
-                  title: Text(cmp.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('${cmp.code} · ${t.sectorLabel(cmp.sector)} · ${cmp.city}'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => setState(() {
-                    _selectedCompanyId = cmp.id;
-                    _selectedBranchId = '';
-                    _step = 2;
-                  }),
+              ],
+              if (hasActive)
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: AppColors.warning.withAlpha(24),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.warning.withAlpha(110)),
+                  ),
+                  child: Text(t.activeTicketWarning, style: const TextStyle(color: AppColors.warning, fontSize: 12)),
                 ),
-              )),
-        ],
+              ...branchServices.map((srv) {
+                final waiting = widget.data.tickets
+                    .where((tk) => tk.serviceId == srv.id && tk.status == 'waiting')
+                    .length;
+                return Card(
+                  elevation: 0,
+                  color: AppColors.surface,
+                  margin: const EdgeInsets.only(bottom: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(StudioLayoutConfig.cardRadius),
+                    side: const BorderSide(color: AppColors.border),
+                  ),
+                  child: ListTile(
+                    enabled: !_busy && !hasActive,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    title: Row(
+                      children: [
+                        Text(srv.prefix,
+                            style: const TextStyle(
+                                fontFamily: 'monospace', fontWeight: FontWeight.w800, color: AppColors.primary)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(srv.localizedName(widget.lang),
+                              style: const TextStyle(fontWeight: FontWeight.w700)),
+                        ),
+                      ],
+                    ),
+                    subtitle: Text('$waiting ${t.waitingCount} · ~${srv.estimatedMinutes} ${t.min}'),
+                    trailing: const CircleAvatar(
+                      backgroundColor: AppColors.primarySoft,
+                      child: Icon(Icons.confirmation_number_outlined, color: AppColors.primary),
+                    ),
+                    onTap: _busy || hasActive ? null : () => _takeTicket(srv),
+                  ),
+                );
+              }),
+            ],
+          ));
+        } else {
+          final custom = StudioBlocksRenderer.buildById(context, 'queue', id, onNavigate: _handleStudioNavigate);
+          if (custom != null) stepWidgets.add(custom);
+        }
+      }
+    }
 
-        // Step 2: Select Branch
-        if (_step == 2 && selectedCompany != null) ...[
-          Text(selectedCompany.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 4),
-          Text(t.selectBranch, style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
-          const SizedBox(height: 12),
-          ...companyBranches.map((br) {
-            final selected = _selectedBranchId == br.id;
-            return Card(
-              elevation: 0,
-              color: selected ? const Color(0xFFE8F0F8) : Colors.white,
-              margin: const EdgeInsets.only(bottom: 8),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: selected ? _brand : Colors.grey.shade200),
-              ),
-              child: ListTile(
-                title: Text(br.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text('${br.address} · ${br.workingHours}'),
-                trailing: selected ? const Icon(Icons.check_circle, color: _brand) : null,
-                onTap: () => setState(() => _selectedBranchId = br.id),
-              ),
-            );
-          }),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 48,
-            child: ElevatedButton.icon(
-              onPressed: _selectedBranchId.isEmpty || _busy ? null : _confirmBranch,
-              style: ElevatedButton.styleFrom(backgroundColor: _brand, foregroundColor: Colors.white),
-              icon: const Icon(Icons.arrow_forward),
-              label: Text(t.next),
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (_errorMsg != null) ...[
+          Container(
+            padding: const EdgeInsets.all(12),
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: BoxDecoration(
+              color: AppColors.danger.withAlpha(20),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.danger.withAlpha(80)),
             ),
+            child: Text(_errorMsg!, style: const TextStyle(color: AppColors.danger, fontSize: 12)),
           ),
         ],
-
-        // Step 3: Select Service
-        if (_step == 3 && selectedBranch != null) ...[
-          Text('${selectedCompany?.name ?? ''} · ${selectedBranch.name}',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-          Text(selectedBranch.address, style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
-          const SizedBox(height: 10),
-          if (widget.user.role != 'customer') ...[
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(t.receptionistMode, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-              value: _receptionistMode,
-              onChanged: (v) => setState(() => _receptionistMode = v),
+        if (_step > 1)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(() => _step = _step == 3 ? 2 : 1),
+              icon: const Icon(Icons.chevron_left),
+              label: Text(_step == 3 ? t.selectBranch : t.selectCompany),
             ),
-            if (_receptionistMode)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: TextField(
-                  controller: _guestCtrl,
-                  decoration: InputDecoration(
-                    labelText: t.guestName,
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-              ),
-          ],
-          if (hasActive)
-            Container(
-              padding: const EdgeInsets.all(12),
-              margin: const EdgeInsets.only(bottom: 12),
-              decoration: BoxDecoration(
-                color: Colors.amber.shade50,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.amber.shade300),
-              ),
-              child: Text(t.activeTicketWarning, style: TextStyle(color: Colors.amber.shade900, fontSize: 12)),
-            ),
-          ...branchServices.map((srv) {
-            final waiting = widget.data.tickets
-                .where((tk) => tk.serviceId == srv.id && tk.status == 'waiting')
-                .length;
-            return Card(
-              elevation: 0,
-              color: Colors.white,
-              margin: const EdgeInsets.only(bottom: 10),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: Colors.grey.shade200),
-              ),
-              child: ListTile(
-                enabled: !_busy && !hasActive,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                title: Row(
-                  children: [
-                    Text(srv.prefix,
-                        style: const TextStyle(
-                            fontFamily: 'monospace', fontWeight: FontWeight.w800, color: _brand)),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(srv.localizedName(widget.lang),
-                          style: const TextStyle(fontWeight: FontWeight.w700)),
-                    ),
-                  ],
-                ),
-                subtitle: Text('$waiting ${t.waitingCount} · ~${srv.estimatedMinutes} ${t.min}'),
-                trailing: const CircleAvatar(
-                  backgroundColor: Color(0xFFE8F0F8),
-                  child: Icon(Icons.confirmation_number_outlined, color: _brand),
-                ),
-                onTap: _busy || hasActive ? null : () => _takeTicket(srv),
-              ),
-            );
-          }),
-        ],
+          ),
+        if (_step != 3) buildActiveTicketsSection(),
+        ...stepWidgets,
       ],
     );
   }
@@ -730,15 +820,19 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
         .where((r) => r.customerUid == widget.user.id)
         .toList();
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Card(
+    final order = StudioLayoutConfig.orderFor('reserve', const ['core:reserve_form', 'core:reserve_list']);
+    final List<Widget> children = [];
+
+    for (final id in order) {
+      if (!StudioLayoutConfig.isVisible(id)) continue;
+      if (id == 'core:reserve_form') {
+        children.add(Card(
           elevation: 0,
-          color: Colors.white,
+          color: AppColors.surface,
+          margin: const EdgeInsets.only(bottom: 14),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: BorderSide(color: Colors.grey.shade200),
+            borderRadius: BorderRadius.circular(StudioLayoutConfig.cardRadius),
+            side: const BorderSide(color: AppColors.border),
           ),
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -803,9 +897,9 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade50,
+                      color: AppColors.scaffoldBg,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.grey.shade200),
+                      border: Border.all(color: AppColors.border),
                     ),
                     child: Column(
                       children: [
@@ -814,7 +908,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                           children: [
                             Text(t.inAppPayment, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                             Text('${activeSrv!.feeAzn.toStringAsFixed(0)} AZN',
-                                style: const TextStyle(fontWeight: FontWeight.w800, color: _brand)),
+                                style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary)),
                           ],
                         ),
                         const SizedBox(height: 8),
@@ -826,7 +920,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                             hintText: t.cardLast4Hint,
                             counterText: '',
                             filled: true,
-                            fillColor: Colors.white,
+                            fillColor: AppColors.surface,
                             border: const OutlineInputBorder(),
                           ),
                         ),
@@ -836,7 +930,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                 ],
                 if (_resSuccess != null) ...[
                   const SizedBox(height: 10),
-                  Text(_resSuccess!, style: TextStyle(color: Colors.green.shade700, fontSize: 12)),
+                  Text(_resSuccess!, style: const TextStyle(color: AppColors.success, fontSize: 12)),
                 ],
                 const SizedBox(height: 14),
                 SizedBox(
@@ -868,94 +962,116 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                               if (mounted) setState(() => _busy = false);
                             }
                           },
-                    style: ElevatedButton.styleFrom(backgroundColor: _brand, foregroundColor: Colors.white),
+                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
                     child: Text(t.payAndConfirm),
                   ),
                 ),
               ],
             ),
           ),
-        ),
-        const SizedBox(height: 16),
-        Text('${t.myReservations} (${myReservations.length})',
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        if (myReservations.isEmpty)
-          Card(
-            elevation: 0,
-            color: Colors.white,
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(t.noData, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade500)),
-            ),
-          )
-        else
-          ...myReservations.map((r) => Card(
+        ));
+      } else if (id == 'core:reserve_list') {
+        children.add(Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('${t.myReservations} (${myReservations.length})',
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            if (myReservations.isEmpty)
+              Card(
                 elevation: 0,
-                color: Colors.white,
-                margin: const EdgeInsets.only(bottom: 8),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(color: Colors.grey.shade200),
+                color: AppColors.surface,
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(t.noData, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary)),
                 ),
-                child: ListTile(
-                  title: Text(r.serviceName, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text(
-                    '${r.date} ${r.timeSlot} · ${r.paymentStatus == 'paid' ? '${r.amountAzn.toStringAsFixed(0)} AZN' : t.free}',
-                  ),
-                  trailing: r.status == 'confirmed'
-                      ? TextButton(
-                          onPressed: () async {
-                            await widget.api.cancelReservation(r.id);
-                            await widget.onRefresh();
-                          },
-                          child: Text(t.cancel, style: TextStyle(color: Colors.red.shade700)),
-                        )
-                      : Text(r.status, style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
-                ),
-              )),
-      ],
+              )
+            else
+              ...myReservations.map((r) => Card(
+                    elevation: 0,
+                    color: AppColors.surface,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(StudioLayoutConfig.cardRadius),
+                      side: const BorderSide(color: AppColors.border),
+                    ),
+                    child: ListTile(
+                      title: Text(r.serviceName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text(
+                        '${r.date} ${r.timeSlot} · ${r.paymentStatus == 'paid' ? '${r.amountAzn.toStringAsFixed(0)} AZN' : t.free}',
+                      ),
+                      trailing: r.status == 'confirmed'
+                          ? TextButton(
+                              onPressed: () async {
+                                await widget.api.cancelReservation(r.id);
+                                await widget.onRefresh();
+                              },
+                              child: Text(t.cancel, style: const TextStyle(color: AppColors.danger)),
+                            )
+                          : Text(r.status, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    ),
+                  )),
+          ],
+        ));
+      } else {
+        final custom = StudioBlocksRenderer.buildById(context, 'reserve', id, onNavigate: _handleStudioNavigate);
+        if (custom != null) children.add(custom);
+      }
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: children,
     );
   }
 
   Widget _buildNotificationsTab(AppI18n t, List<NotificationItem> list, int unreadCount) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(t.notifications, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-            if (unreadCount > 0)
-              TextButton(
-                onPressed: () async {
-                  for (final n in list.where((x) => !x.read)) {
-                    await widget.api.markNotificationRead(n.id);
-                  }
-                  await widget.onRefresh();
-                },
-                child: Text(t.markAllRead),
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        if (list.isEmpty)
-          Card(
+    final order = StudioLayoutConfig.orderFor(
+      'notifications',
+      const ['core:notifications_header', 'core:notifications_list'],
+    );
+    final List<Widget> children = [];
+
+    for (final id in order) {
+      if (!StudioLayoutConfig.isVisible(id)) continue;
+      if (id == 'core:notifications_header') {
+        children.add(Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(t.notifications, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              if (unreadCount > 0)
+                TextButton(
+                  onPressed: () async {
+                    for (final n in list.where((x) => !x.read)) {
+                      await widget.api.markNotificationRead(n.id);
+                    }
+                    await widget.onRefresh();
+                  },
+                  child: Text(t.markAllRead),
+                ),
+            ],
+          ),
+        ));
+      } else if (id == 'core:notifications_list') {
+        if (list.isEmpty) {
+          children.add(Card(
             elevation: 0,
-            color: Colors.white,
+            color: AppColors.surface,
             child: Padding(
               padding: const EdgeInsets.all(28),
-              child: Text(t.noData, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade500)),
+              child: Text(t.noData, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary)),
             ),
-          )
-        else
-          ...list.map((n) => Card(
+          ));
+        } else {
+          children.addAll(list.map((n) => Card(
                 elevation: 0,
-                color: n.read ? Colors.white : const Color(0xFFE8F0F8),
+                color: n.read ? AppColors.surface : AppColors.primarySoft,
                 margin: const EdgeInsets.only(bottom: 8),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(color: Colors.grey.shade200),
+                  borderRadius: BorderRadius.circular(StudioLayoutConfig.cardRadius),
+                  side: const BorderSide(color: AppColors.border),
                 ),
                 child: ListTile(
                   title: Text(n.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
@@ -967,21 +1083,34 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                     }
                   },
                 ),
-              )),
-      ],
+              )));
+        }
+      } else {
+        final custom = StudioBlocksRenderer.buildById(context, 'notifications', id, onNavigate: _handleStudioNavigate);
+        if (custom != null) children.add(custom);
+      }
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: children,
     );
   }
 
   Widget _buildProfileTab(AppI18n t) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Card(
+    final order = StudioLayoutConfig.orderFor('profile', const ['core:profile_card']);
+    final List<Widget> children = [];
+
+    for (final id in order) {
+      if (!StudioLayoutConfig.isVisible(id)) continue;
+      if (id == 'core:profile_card') {
+        children.add(Card(
           elevation: 0,
-          color: Colors.white,
+          color: AppColors.surface,
+          margin: const EdgeInsets.only(bottom: 12),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: BorderSide(color: Colors.grey.shade200),
+            borderRadius: BorderRadius.circular(StudioLayoutConfig.cardRadius),
+            side: const BorderSide(color: AppColors.border),
           ),
           child: Padding(
             padding: const EdgeInsets.all(18),
@@ -992,7 +1121,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                 const SizedBox(height: 4),
                 Text(
                   '${widget.user.phone ?? ''} · ${widget.user.email ?? ''}',
-                  style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
                 ),
                 const SizedBox(height: 18),
                 Row(
@@ -1009,8 +1138,8 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                             } catch (_) {}
                           },
                           style: OutlinedButton.styleFrom(
-                            backgroundColor: active ? _brand : Colors.white,
-                            foregroundColor: active ? Colors.white : const Color(0xFF0F172A),
+                            backgroundColor: active ? AppColors.primary : AppColors.surface,
+                            foregroundColor: active ? Colors.white : AppColors.textPrimary,
                           ),
                           child: Text(l.toUpperCase()),
                         ),
@@ -1023,14 +1152,14 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(
                     Icons.notifications_active_outlined,
-                    color: widget.pushService.firebaseReady ? Colors.green.shade700 : Colors.amber.shade700,
+                    color: widget.pushService.firebaseReady ? AppColors.success : AppColors.warning,
                   ),
                   title: Text(t.pushNotifications, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                   subtitle: Text(widget.pushService.statusMessage, style: const TextStyle(fontSize: 11)),
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.dns_outlined, color: _brand),
+                  leading: const Icon(Icons.dns_outlined, color: AppColors.primary),
                   title: Text(t.serverUrl, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                   subtitle: Text(widget.api.baseUrl, style: const TextStyle(fontSize: 11)),
                   trailing: const Icon(Icons.edit_outlined, size: 18),
@@ -1052,16 +1181,24 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                   icon: const Icon(Icons.logout, size: 18),
                   label: Text(t.signOut),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red.shade50,
-                    foregroundColor: Colors.red.shade700,
+                    backgroundColor: AppColors.danger.withAlpha(20),
+                    foregroundColor: AppColors.danger,
                     elevation: 0,
                   ),
                 ),
               ],
             ),
           ),
-        ),
-      ],
+        ));
+      } else {
+        final custom = StudioBlocksRenderer.buildById(context, 'profile', id, onNavigate: _handleStudioNavigate);
+        if (custom != null) children.add(custom);
+      }
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: children,
     );
   }
 }

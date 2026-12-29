@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
-import 'config/app_config.dart';
+import 'package:get/get.dart';
+import 'controllers/queue_controller.dart';
 import 'models/models.dart';
 import 'screens/auth_screen.dart';
 import 'screens/customer_home_screen.dart';
 import 'services/api_service.dart';
 import 'services/push_service.dart';
 import 'services/ws_service.dart';
+import 'theme/app_colors.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -77,13 +79,21 @@ class _QueueManagerAppState extends State<QueueManagerApp> {
   Future<void> _refreshData() async {
     try {
       final next = await _api.bootstrap();
-      if (mounted) setState(() => _data = next);
+      if (mounted) {
+        setState(() => _data = next);
+        if (Get.isRegistered<QueueGetXController>()) {
+          Get.find<QueueGetXController>().bootstrapData.value = next;
+        }
+      }
     } catch (_) {}
   }
 
   Future<void> _changeLang(String nextLang) async {
     await AppConfig.setSavedLang(nextLang);
     if (mounted) setState(() => _lang = nextLang);
+    if (Get.isRegistered<QueueGetXController>()) {
+      Get.find<QueueGetXController>().lang.value = nextLang;
+    }
   }
 
   Future<void> _handleAuthenticated(AuthUser user) async {
@@ -94,11 +104,25 @@ class _QueueManagerAppState extends State<QueueManagerApp> {
     await AppConfig.setSavedLang(user.preferredLang);
     await _refreshData();
     await _push.syncTokenWithBackend(_api);
+
+    // Register or update GetX controller
+    if (Get.isRegistered<QueueGetXController>()) {
+      Get.delete<QueueGetXController>();
+    }
+    Get.put(QueueGetXController(
+      api: _api,
+      pushService: _push,
+      initialUser: user,
+      initialData: _data,
+    ));
   }
 
   Future<void> _handleLogout() async {
     await _push.unregisterFromBackend(_api);
     await _api.logout();
+    if (Get.isRegistered<QueueGetXController>()) {
+      Get.delete<QueueGetXController>();
+    }
     if (mounted) setState(() => _user = null);
   }
 
@@ -117,19 +141,19 @@ class _QueueManagerAppState extends State<QueueManagerApp> {
 
   @override
   Widget build(BuildContext context) {
-    const brand = Color(0xFF0F4C81);
-
-    return MaterialApp(
+    return GetMaterialApp(
       title: 'Queue Manager',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: brand),
-        scaffoldBackgroundColor: const Color(0xFFF4F6F9),
+        colorScheme: ColorScheme.fromSeed(seedColor: AppColors.primary),
+        scaffoldBackgroundColor: AppColors.scaffoldBg,
       ),
       home: !_ready
           ? const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
+              body: Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              ),
             )
           : _user == null
               ? AuthScreen(
@@ -138,18 +162,30 @@ class _QueueManagerAppState extends State<QueueManagerApp> {
                   onChangeLang: _changeLang,
                   onAuthenticated: _handleAuthenticated,
                 )
-              : CustomerHomeScreen(
-                  api: _api,
-                  pushService: _push,
-                  lang: _lang,
-                  onChangeLang: _changeLang,
-                  user: _user!,
-                  onUserUpdate: (u) => setState(() => _user = u),
-                  onLogout: _handleLogout,
-                  data: _data,
-                  wsConnected: _wsConnected,
-                  onRefresh: _refreshData,
-                  onServerUrlChanged: _handleServerUrlChanged,
+              : Builder(
+                  builder: (ctx) {
+                    if (!Get.isRegistered<QueueGetXController>()) {
+                      Get.put(QueueGetXController(
+                        api: _api,
+                        pushService: _push,
+                        initialUser: _user!,
+                        initialData: _data,
+                      ));
+                    }
+                    return CustomerHomeScreen(
+                      api: _api,
+                      pushService: _push,
+                      lang: _lang,
+                      onChangeLang: _changeLang,
+                      user: _user!,
+                      onUserUpdate: (u) => setState(() => _user = u),
+                      onLogout: _handleLogout,
+                      data: _data,
+                      wsConnected: _wsConnected,
+                      onRefresh: _refreshData,
+                      onServerUrlChanged: _handleServerUrlChanged,
+                    );
+                  },
                 ),
     );
   }
