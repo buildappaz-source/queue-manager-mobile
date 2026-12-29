@@ -34,7 +34,21 @@ jobs:
     timeout-minutes: 35
     steps:
       - name: Checkout repository
+        id: co
+        continue-on-error: true
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Fallback git clone if actions/checkout failed
+        if: steps.co.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          git clone --depth 1 --branch "${GITHUB_REF_NAME:-main}" "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
 
       - name: Detect Flutter project directory
         id: proj
