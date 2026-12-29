@@ -18,15 +18,15 @@ google_services = app_dir / "google-services.json"
 def patch_kts(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
 
-    # Set compileSdk >= 35
+    # Ensure compileSdk 36 for modern AndroidX / Firebase / notification AAR metadata
     text = re.sub(
         r"compileSdk\s*=\s*[^\r\n]+",
-        "compileSdk = 35",
+        "compileSdk = 36",
         text,
         count=1,
     )
 
-    # Set minSdk >= 23
+    # Ensure minSdk 23 for firebase_core / firebase_messaging
     text = re.sub(
         r"minSdk\s*=\s*[^\r\n]+",
         "minSdk = 23",
@@ -65,12 +65,12 @@ def patch_kts(path: Path) -> None:
         if re.search(r"(?m)^dependencies\s*\{", text):
             text = re.sub(
                 r"(?m)(^dependencies\s*\{)",
-                r'\1\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")',
+                r'\1\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")',
                 text,
                 count=1,
             )
         else:
-            text += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+            text += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")\n}\n'
 
     # Apply Google Services plugin only if google-services.json was restored
     if google_services.exists() and "com.google.gms.google-services" not in text:
@@ -101,7 +101,7 @@ def patch_groovy(path: Path) -> None:
 
     text = re.sub(
         r"compileSdkVersion\s+[^\r\n]+|compileSdk\s*=?\s*[^\r\n]+",
-        "compileSdk 35",
+        "compileSdk 36",
         text,
         count=1,
     )
@@ -140,12 +140,12 @@ def patch_groovy(path: Path) -> None:
         if re.search(r"(?m)^dependencies\s*\{", text):
             text = re.sub(
                 r"(?m)(^dependencies\s*\{)",
-                r"\1\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'",
+                r"\1\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'",
                 text,
                 count=1,
             )
         else:
-            text += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
+            text += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'\n}\n"
 
     if google_services.exists() and "com.google.gms.google-services" not in text:
         settings_groovy = root / "android" / "settings.gradle"

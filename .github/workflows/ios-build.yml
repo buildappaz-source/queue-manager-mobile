@@ -34,21 +34,25 @@ jobs:
     timeout-minutes: 35
     steps:
       - name: Checkout repository
-        id: co
-        continue-on-error: true
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref_name }}
-          fetch-depth: 0
-
-      - name: Fallback git clone if actions/checkout failed
-        if: steps.co.outcome == 'failure'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
+          set -e
           find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +
-          git clone --depth 1 --branch "${GITHUB_REF_NAME:-main}" "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          BRANCH="${GITHUB_REF_NAME:-main}"
+          echo "Cloning ${GITHUB_REPOSITORY} (branch: ${BRANCH})..."
+          if ! git clone --depth 1 --branch "$BRANCH" "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .; then
+            echo "git clone failed; falling back to GitHub tarball API..."
+            curl -fsSL \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${BRANCH}" \
+              -o repo.tar.gz
+            tar -xzf repo.tar.gz --strip-components=1
+            rm -f repo.tar.gz
+          fi
+          ls -la
 
       - name: Detect Flutter project directory
         id: proj
